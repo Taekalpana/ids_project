@@ -1,0 +1,156 @@
+<!doctype html>
+<html>
+<head>
+  <title>IDS Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f6f8;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { color: #2c3e50; }
+    h2 { color: #34495e; margin-top: 40px; }
+    form {
+      background-color: #ecf0f1;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    input[type="text"], input[type="file"] {
+      padding: 6px;
+      width: 300px;
+      border-radius: 4px;
+      border: 1px solid #bdc3c7;
+    }
+    input[type="submit"] {
+      padding: 6px 12px;
+      background-color: #3498db;
+      border: none;
+      border-radius: 4px;
+      color: white;
+      cursor: pointer;
+    }
+    input[type="submit"]:hover { background-color: #2980b9; }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 15px;
+      background-color: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    th, td {
+      text-align: left;
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+    th {
+      background-color: #2980b9;
+      color: white;
+    }
+    tr:hover { background-color: #f1f1f1; }
+    .section-box {
+      background-color: #dff9fb;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      border-left: 6px solid #3498db;
+    }
+    .error-box {
+      background-color: #ffcccc;
+      padding: 10px;
+      border-radius: 6px;
+      margin-top: 15px;
+      color: #c0392b;
+    }
+    .summary-box {
+      background-color: #dff0d8;
+      padding: 10px;
+      border-radius: 6px;
+      margin-top: 15px;
+      color: #27ae60;
+    }
+  </style>
+</head>
+<body>
+
+<h1>IDS Demo</h1>
+
+<div class="section-box">
+  <h2>Upload NSL-KDD CSV</h2>
+  <form action="/predict" method="post" enctype="multipart/form-data">
+    <input type="file" name="file">
+    <input type="submit" value="Upload & Analyze">
+  </form>
+</div>
+
+<div class="section-box">
+  <h2>Check IP Address</h2>
+  <form action="/ui_check_ip" method="post">
+    <input type="text" name="ip" placeholder="Enter IP address">
+    <input type="submit" value="Check IP">
+  </form>
+</div>
+
+<div class="section-box">
+  <h2>Check URL</h2>
+  <form action="/ui_check_url" method="post">
+    <input type="text" name="url" placeholder="Enter URL (http://example.com)">
+    <input type="submit" value="Check URL">
+  </form>
+</div>
+
+{% if error %}
+  <div class="error-box">{{ error }}</div>
+{% endif %}
+
+{% if result %}
+  <div class="section-box">
+    <h2>IP Scan Result</h2>
+    <table>
+      <tr><th>IP</th><th>Open Ports</th><th>Reputation</th></tr>
+      {% for ip in result.resolved_ips %}
+      <tr>
+        <td>{{ ip }}</td>
+        <td>{{ result.open_ports[ip]|join(', ') if result.open_ports[ip] else 'None' }}</td>
+        <td>{{ result.formatted_reputation[ip]|safe }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+
+    <div class="summary-box">
+      <strong>Summary:</strong><br>
+      Timestamp: {{ result.timestamp }}<br>
+      Target: {{ result.target }}<br>
+      Suspicious: {{ result.suspicious }}<br>
+      Reasons: {{ result.reasons|join(' | ') if result.reasons else 'None' }}
+    </div>
+  </div>
+{% endif %}
+
+{% if results %}
+  <div class="section-box">
+    <h2>CSV/URL Analysis Results</h2>
+    <p>{{ summary }}</p>
+    <table>
+      <thead>
+        <tr><th>Row #</th><th>Service</th><th>Vulnerabilities</th><th>Prediction</th></tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td>{{ r.row }}</td>
+          <td>{{ r.service }}</td>
+          <td>{{ r.vulns }}</td>
+          <td>{{ r.pred }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
+</body>
+</html>

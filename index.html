@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AI IDS + Suspicious IP & Website Scanner</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Inter, Arial, sans-serif; background:#f8fafc; margin:0; padding:20px; color:#0f172a; }
+    .container { max-width:1100px; margin:0 auto; }
+    header { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+    h1 { margin:0; font-size:22px; color:#0b1320; }
+    section { background:white; border-radius:12px; padding:18px; margin-bottom:18px; box-shadow:0 2px 8px rgba(2,6,23,0.04); }
+    label { display:block; margin-bottom:6px; font-weight:600; font-size:14px; }
+    input[type="text"], textarea, select, input[type="file"] {
+      width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px; font-size:14px;
+    }
+    textarea { min-height:120px; font-family:monospace; white-space:pre-wrap; }
+    .row { display:flex; gap:12px; align-items:center; }
+    .btn { background:#6d28d9; color:white; border:none; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+    .btn:disabled { opacity:0.6; cursor:not-allowed; }
+    .result { background:#f1f5f9; border:1px solid #e2e8f0; padding:10px; border-radius:8px; margin-top:10px; font-family:monospace; white-space:pre; max-height:420px; overflow:auto; font-size:13px; }
+    .inline { display:inline-block; vertical-align:middle; }
+    .muted { color:#64748b; font-size:13px; }
+    .flex { display:flex; gap:12px; align-items:center; }
+    .small { font-size:13px; padding:8px 10px; border-radius:8px; }
+    .table { width:100%; border-collapse:collapse; margin-top:8px; }
+    .table th, .table td { border:1px solid #e6eef6; padding:8px; text-align:left; font-size:13px; }
+    .controls { display:flex; gap:8px; align-items:center; margin-top:8px; }
+    .copybtn { background:#0ea5a4; color:white; border:none; padding:8px 10px; border-radius:8px; cursor:pointer; }
+    .downloadbtn { background:#2563eb; color:white; border:none; padding:8px 10px; border-radius:8px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI IDS + Suspicious IP & Website Scanner</h1>
+      <div class="muted">Local UI for your Flask backend</div>
+    </header>
+
+    <!-- Dataset upload -->
+    <section>
+      <label>Upload dataset (CSV) — run IDS model</label>
+      <form id="uploadForm">
+        <input type="file" id="fileInput" accept=".csv" />
+        <div style="margin-top:8px;">
+          <button class="btn" id="uploadBtn" type="button">Upload & Run IDS</button>
+        </div>
+      </form>
+      <div id="uploadResult" class="result" style="display:none"></div>
+    </section>
+
+    <!-- Single IP/domain scan -->
+    <section>
+      <label>Single IP / Domain Scan</label>
+      <div class="row" style="margin-bottom:8px;">
+        <input type="text" id="targetInput" placeholder="example.com or 8.8.8.8" />
+        <button class="btn" id="scanBtn">Scan</button>
+      </div>
+      <div id="scanResult" class="result" style="display:none"></div>
+    </section>
+
+    <!-- Batch IP/domain scan -->
+    <section>
+      <label>Batch Scanner (IPs / Domains)</label>
+      <textarea id="batchInput" placeholder="one target per line (IP or domain)"></textarea>
+      <div class="row" style="margin-top:8px;">
+        <select id="modeSelect" class="small">
+          <option value="quick">Quick (reputation)</option>
+          <option value="full">Full (port scan + reputation)</option>
+        </select>
+        <button class="btn" id="batchBtn">Run Batch Scan</button>
+        <div class="muted" id="batchHint">Tip: quick mode for large lists.</div>
+      </div>
+      <div id="batchResult" class="result" style="display:none"></div>
+    </section>
+
+    <!-- Website scanner -->
+    <section>
+      <label>Website Scanner (safe passive checks)</label>
+      <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+        <input type="text" id="websiteInput" placeholder="https://example.com or example.com" />
+        <button class="btn" id="websiteScanBtn">Scan Website</button>
+      </div>
+
+      <div style="margin-top:8px;">
+        <label>Batch Website Scan (one URL per line)</label>
+        <textarea id="websiteBatchInput" placeholder="https://example.com&#10;http://test.org"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="websiteBatchBtn">Run Batch Website Scan</button>
+          <div class="muted">Max 12 URLs per batch (safety).</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div class="controls">
+          <button class="copybtn" id="copyBtn" title="Copy last JSON">Copy JSON</button>
+          <button class="downloadbtn" id="downloadBtn" title="Download last JSON">Download JSON</button>
+          <div class="muted" id="lastAction">No results yet.</div>
+        </div>
+        <div id="websiteResult" class="result" style="display:none"></div>
+
+        <!-- friendly details table -->
+        <div id="websiteDetails" style="display:none; margin-top:12px;">
+          <h3 style="margin:0 0 8px 0;">Website details</h3>
+          <table class="table" id="detailsTable" style="display:none"></table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+  // Helpers
+  function showJSON(containerId, obj) {
+    const el = document.getElementById(containerId);
+    el.style.display = "block";
+    el.textContent = JSON.stringify(obj, null, 2);
+  }
+  function hideEl(id) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = "none";
+  }
+  function setLastAction(msg) {
+    document.getElementById('lastAction').textContent = msg;
+  }
+  async function fetchFormPost(path, formData) {
+    const resp = await fetch(path, { method: 'POST', body: formData });
+    const json = await resp.json();
+    if (!resp.ok) throw new Error(json.error || JSON.stringify(json));
+    return json;
+  }
+
+  // Upload
+  document.getElementById('uploadBtn').addEventListener('click', async () => {
+    hideEl('uploadResult');
+    const input = document.getElementById('fileInput');
+    if (!input.files || !input.files[0]) { alert('Select CSV file'); return; }
+    const fd = new FormData(); fd.append('file', input.files[0]);
+    document.getElementById('uploadBtn').disabled = true;
+    try {
+      const data = await fetchFormPost('/upload', fd);
+      showJSON('uploadResult', data);
+      setLastAction('Uploaded dataset (IDS run)');
+    } catch (e) { alert('Upload error: ' + e.message); }
+    finally { document.getElementById('uploadBtn').disabled = false; }
+  });
+
+  // Single scan
+  document.getElementById('scanBtn').addEventListener('click', async () => {
+    hideEl('scanResult');
+    const tgt = document.getElementById('targetInput').value.trim();
+    if (!tgt) { alert('Enter target'); return; }
+    const fd = new FormData(); fd.append('target', tgt);
+    document.getElementById('scanBtn').disabled = true;
+    try {
+      const data = await fetchFormPost('/scan', fd);
+      showJSON('scanResult', data);
+      setLastAction('Single scan completed');
+    } catch (e) { alert('Scan error: ' + e.message); }
+    finally { document.getElementById('scanBtn').disabled = false; }
+  });
+
+  // Batch IP/domain
+  document.getElementById('batchBtn').addEventListener('click', async () => {
+    hideEl('batchResult');
+    const txt = document.getElementById('batchInput').value.trim();
+    if (!txt) { alert('Enter at least one target'); return; }
+    const mode = document.getElementById('modeSelect').value;
+    const fd = new FormData(); fd.append('targets', txt); fd.append('mode', mode);
+    document.getElementById('batchBtn').disabled = true;
+    try {
+      const data = await fetchFormPost('/scan_batch', fd);
+      showJSON('batchResult', data);
+      setLastAction('Batch scan completed');
+    } catch (e) { alert('Batch error: ' + e.message); }
+    finally { document.getElementById('batchBtn').disabled = false; }
+  });
+
+  // Website scan single
+  let lastJson = null;
+  document.getElementById('websiteScanBtn').addEventListener('click', async () => {
+    hideEl('websiteResult'); hideEl('websiteDetails');
+    const url = document.getElementById('websiteInput').value.trim();
+    if (!url) { alert('Enter URL or domain'); return; }
+    const fd = new FormData(); fd.append('url', url);
+    document.getElementById('websiteScanBtn').disabled = true;
+    try {
+      const data = await fetchFormPost('/scan_website', fd);
+      lastJson = data;
+      showJSON('websiteResult', data);
+      renderWebsiteDetails(data);
+      setLastAction('Website scan completed');
+    } catch (e) { alert('Website scan error: ' + e.message); }
+    finally { document.getElementById('websiteScanBtn').disabled = false; }
+  });
+
+  // Website batch
+  document.getElementById('websiteBatchBtn').addEventListener('click', async () => {
+    hideEl('websiteResult'); hideEl('websiteDetails');
+    const txt = document.getElementById('websiteBatchInput').value.trim();
+    if (!txt) { alert('Enter at least one URL'); return; }
+    const fd = new FormData(); fd.append('urls', txt);
+    document.getElementById('websiteBatchBtn').disabled = true;
+    try {
+      const data = await fetchFormPost('/scan_website_batch', fd);
+      lastJson = data;
+      showJSON('websiteResult', data);
+      setLastAction('Batch website scan completed');
+    } catch (e) { alert('Batch website error: ' + e.message); }
+    finally { document.getElementById('websiteBatchBtn').disabled = false; }
+  });
+
+  // Copy / Download
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    if (!lastJson) return alert('No results to copy');
+    navigator.clipboard.writeText(JSON.stringify(lastJson, null, 2)).then(() => {
+      setLastAction('Result copied to clipboard');
+    });
+  });
+  document.getElementById('downloadBtn').addEventListener('click', () => {
+    if (!lastJson) return alert('No results to download');
+    const blob = new Blob([JSON.stringify(lastJson, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'scan_results.json'; document.body.appendChild(a); a.click();
+    a.remove(); URL.revokeObjectURL(url);
+    setLastAction('Downloaded JSON');
+  });
+
+  // Render a friendly details table for website scans
+  function renderWebsiteDetails(data) {
+    if (!data) return;
+    // If this is a batch result, show first item summary and indicate batch
+    const result = data.results ? data.results[0] : data;
+    if (!result) return;
+    const table = document.getElementById('detailsTable');
+    table.style.display = 'table';
+    table.innerHTML = '';
+    const addRow = (k, v) => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.textContent = k;
+      const td = document.createElement('td'); td.textContent = typeof v === 'string' ? v : JSON.stringify(v);
+      tr.appendChild(th); tr.appendChild(td); table.appendChild(tr);
+    };
+    addRow('URL / Target', result.url || result.target || '');
+    addRow('Host', result.host || '');
+    addRow('Scheme', result.scheme || '');
+    addRow('Resolved IPs', (result.resolved_ips || []).join(', '));
+    addRow('Scan summary', result.scanSummary || (result.suspicious ? 'Suspicious' : 'Clean'));
+    // HTTP headers (show Server and few headers)
+    if (result.http && result.http.headers) {
+      const h = result.http.headers;
+      addRow('HTTP status', result.http.status_code || '');
+      addRow('Server banner', h.Server || h.server || '');
+      addRow('Content-Type', h['Content-Type'] || h['content-type'] || '');
+    }
+    // TLS
+    if (result.tls) {
+      addRow('TLS notAfter', result.tls.notAfter || result.tls.error || '');
+      addRow('TLS SANs', (result.tls.SANs || []).join(', '));
+    }
+    // interesting paths: list accessible ones
+    if (result.interesting_paths) {
+      const accessible = [];
+      for (const p in result.interesting_paths) {
+        const info = result.interesting_paths[p];
+        if (info && info.status_code && info.status_code < 400) accessible.push(`${p} (${info.status_code})`);
+      }
+      addRow('Accessible interesting paths', accessible.join('; '));
+    }
+    document.getElementById('websiteDetails').style.display = 'block';
+  }
+
+  // On load: hide result boxes
+  hideEl('uploadResult'); hideEl('scanResult'); hideEl('batchResult'); hideEl('websiteResult'); hideEl('websiteDetails');
+</script>
+</body>
+</html>
+

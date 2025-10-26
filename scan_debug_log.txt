@@ -1,0 +1,30 @@
+{
+    "timestamp": "2025-10-11T13:25:43.255171Z",
+    "target": "185.220.101.1",
+    "resolved_ips": [
+        "185.220.101.1"
+    ],
+    "suspicious": true,
+    "reasons": [
+        "Open ports [80, 443] on 185.220.101.1",
+        "185.220.101.1 flagged by AbuseIPDB (score 100)"
+    ],
+    "open_ports": {
+        "185.220.101.1": [
+            80,
+            443
+        ]
+    },
+    "reputation": {
+        "185.220.101.1": {
+            "abuseConfidenceScore": 100,
+            "totalReports": 167,
+            "countryCode": "DE",
+            "usageType": "Data Center/Web Hosting/Transit",
+            "isp": "Artikel10 e.V."
+        }
+    },
+    "formatted_reputation": {
+        "185.220.101.1": "Abuse Confidence: 100<br>Total Reports: 167<br>Country: DE<br>ISP: Artikel10 e.V.<br>Usage Type: Data Center/Web Hosting/Transit"
+    }
+}
